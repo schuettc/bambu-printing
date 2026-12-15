@@ -38,6 +38,15 @@ class ProjectTest(unittest.TestCase):
             self.assertIn('enable_support', project.drift(actual, settings))
             self.assertIn('enable_support', project.drift(actual, settings | {'enable_support': '1'}))
 
+    def test_unregistered_support_changes_survive_comparison(self):
+        saved = {project.CHANGED: ['', '', ''], 'enable_support': '1', 'raft_layers': '3',
+                 'initial_layer_speed': ['20']}
+        reopened = saved | {'enable_support': '0', 'raft_layers': '0', 'initial_layer_speed': ['50']}
+        self.assertEqual(project.drift(saved, reopened),
+                         ['enable_support', 'initial_layer_speed', 'raft_layers'])
+        self.assertEqual(project.drift(saved, saved | {project.CHANGED: ['raft_layers', '', '']}),
+                         ['raft_layers'])
+
     def test_missing_contact_and_different_first_model_speed(self):
         lines = '''; total estimated time: 5m
 ; total filament weight [g] : 2.1

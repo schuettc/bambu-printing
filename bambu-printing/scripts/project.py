@@ -22,9 +22,9 @@ PAINT = re.compile(rb'\s+paint_supports="[^"]*"')
 
 def drift(expected, actual):
     required = set(filter(None, expected[CHANGED][0].split(';')))
-    recorded = set(actual[CHANGED][0].split(';'))
-    values = {k for k in required.union(PROFILES) if expected.get(k) != actual.get(k)}
-    return sorted(values | (required - recorded))
+    recorded = set(filter(None, actual[CHANGED][0].split(';')))
+    values = {k for k in required.union(PROFILES, PROCESS_KEYS) if expected.get(k) != actual.get(k)}
+    return sorted(values | (required ^ recorded))
 
 
 def coordinates(xml, tag, attributes, dtype):
