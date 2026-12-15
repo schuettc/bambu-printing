@@ -14,7 +14,13 @@ uv run --locked --project "$S" python "$S/scripts/project.py" edit base.3mf revi
 
 - Replace the example numbers. Use `unzip -l base.3mf` to identify the mesh. Check the target part visually, including any instances sharing its mesh. This editor expects one mesh in the chosen Studio XML member, standard vertex/triangle order and millimetres. A box uses local mesh XYZ from the mesh minimum, **not** plate coordinates. Use the oriented STL inspection for bounds. Check Studio hasn't tilted, mirrored or rescaled the part; bake the intended orientation into the STL first if needed.
 - The six limits are minimum XYZ then maximum XYZ. The seventh number is the maximum unit face-normal Z: negative selects downward-facing triangles by centroid. Repeat `--box` for more regions. Only selected faces get support enforcer paint, replacing prior support paint there. Inspect thin and coarse triangles manually. Empty selections fail. The editor checks all non-paint bytes in the mesh.
-- Repeat `--set key=value` only for known scalar **process** keys, in Studio's own format. Check the chosen support mode honors paint. Existing process keys are retained alongside new keys in `different_settings_to_system`; other profile entries stay in place. Do not change profiles or printer code with this command.
+- Repeat `--set key=value` in Studio's own format. The editor preserves a string or a single-element string list and rejects missing or multi-value settings. Check the chosen support mode honors paint. Existing process keys are retained alongside new keys in `different_settings_to_system`; other profile entries stay in place. Do not change profiles or printer code with this command.
+
+Allowed process keys:
+
+- Supports: `enable_support`, `tree_support_branch_diameter`, `tree_support_wall_count`.
+- Raft: `raft_layers`, `raft_contact_distance`, `raft_first_layer_expansion`.
+- Speeds and threshold: `initial_layer_speed`, `initial_layer_infill_speed`, `gap_infill_speed`, `small_perimeter_speed`, `small_perimeter_threshold`.
 
 ## Reopen before judging
 

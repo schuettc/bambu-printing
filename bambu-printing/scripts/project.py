@@ -10,6 +10,11 @@ import numpy as np
 
 SETTINGS = 'Metadata/project_settings.config'
 CHANGED = 'different_settings_to_system'
+PROCESS_KEYS = {
+    'enable_support', 'gap_infill_speed', 'initial_layer_infill_speed', 'initial_layer_speed',
+    'raft_contact_distance', 'raft_first_layer_expansion', 'raft_layers', 'small_perimeter_speed',
+    'small_perimeter_threshold', 'tree_support_branch_diameter', 'tree_support_wall_count',
+}
 PROFILES = ('curr_bed_type', 'printer_settings_id', 'nozzle_diameter',
             'filament_settings_id', 'filament_type', 'print_settings_id')
 PAINT = re.compile(rb'\s+paint_supports="[^"]*"')
@@ -80,9 +85,15 @@ def edit(source, output, overrides, member=None, regions=()):
         settings = json.loads(original.read(SETTINGS))
         keys = list(filter(None, settings[CHANGED][0].split(';')))
         for key, value in overrides.items():
-            if key in PROFILES or key == CHANGED or not isinstance(settings.get(key), str):
-                raise ValueError(f'Expected an existing scalar process setting: {key}')
-            settings[key] = value
+            if key not in PROCESS_KEYS or not isinstance(value, str):
+                raise ValueError(f'Unsupported process override: {key}')
+            current = settings.get(key)
+            if isinstance(current, str):
+                settings[key] = value
+            elif isinstance(current, list) and len(current) == 1 and isinstance(current[0], str):
+                settings[key] = [value]
+            else:
+                raise ValueError(f'Expected one existing string value for {key}')
             if key not in keys:
                 keys.append(key)
         settings[CHANGED][0] = ';'.join(keys)
@@ -105,7 +116,8 @@ def main():
     change = commands.add_parser('edit')
     change.add_argument('source', type=Path)
     change.add_argument('output', type=Path)
-    change.add_argument('--set', action='append', default=[], metavar='PROCESS_KEY=VALUE')
+    change.add_argument('--set', action='append', default=[], metavar='PROCESS_KEY=VALUE',
+                        help='allowed keys: ' + ', '.join(sorted(PROCESS_KEYS)))
     change.add_argument('--member', help='Studio ZIP path of the mesh')
     change.add_argument('--box', type=float, nargs=7, action='append', default=[],
                         metavar=('X0', 'Y0', 'Z0', 'X1', 'Y1', 'Z1', 'MAX_NORMAL_Z'))

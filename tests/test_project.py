@@ -70,3 +70,23 @@ G1 X35 F9000
         self.assertEqual(result['time'], '5m')
         without = preview.parse(lines.replace('X10 E1', 'X10 E0').splitlines())
         self.assertEqual(preview.summary(without, [region])['missing'], [1])
+
+    def test_process_edits_keep_singleton_shape_and_exclude_machine_fields(self):
+        with TemporaryDirectory() as folder:
+            source = Path(folder) / 'base.3mf'
+            output = source.with_name('revised.3mf')
+            settings = {'different_settings_to_system': ['', '', ''],
+                        'initial_layer_speed': ['25'], 'small_perimeter_threshold': ['3'],
+                        'machine_start_gcode': '', 'printer_model': 'example'}
+            with ZipFile(source, 'w') as z:
+                z.writestr('Metadata/project_settings.config', json.dumps(settings))
+            for key in ('machine_start_gcode', 'printer_model'):
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    project.edit(source, source.with_name(key + '.3mf'), {key: 'changed'})
+            project.edit(source, output, {'initial_layer_speed': '18', 'small_perimeter_threshold': '5'})
+            with ZipFile(output) as z:
+                actual = json.loads(z.read('Metadata/project_settings.config'))
+            self.assertEqual(actual['initial_layer_speed'], ['18'])
+            self.assertEqual(actual['small_perimeter_threshold'], ['5'])
+            self.assertEqual(actual['different_settings_to_system'][0],
+                             'initial_layer_speed;small_perimeter_threshold')
