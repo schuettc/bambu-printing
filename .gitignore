@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.private/
+.env*
+.DS_Store
+*.pem
+*.key
+*.3mf
+*.stl
+*.gcode
+*.png
+*.jpg
+*.log
