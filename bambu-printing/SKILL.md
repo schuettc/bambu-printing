@@ -8,3 +8,13 @@ Resolve `S` to the directory containing this file. Run `uv run --locked --projec
 1. Follow [setup](references/setup.md), one action at a time. Wait for the operator's observation before proceeding.
 2. Check printer state and confirm the intended model, pose, measurement and material with the operator. Preserve originals. Verify the reopened slice before recommending a print.
 3. Ask for physical results and follow [lessons](references/lessons.md). Never publish automatically.
+
+## Read-only status
+
+Use `printer.py discover` for candidate addresses only. The operator must independently confirm the address, serial and exact trusted leaf certificate (single PEM, stored privately). Never trust a discovery packet or an unauthenticated download as the pin. If no verified pin is available or verification fails, stop. Have the operator run locally in a private terminal, not a recorded session:
+
+```sh
+uv run --locked --project "$S" python "$S/scripts/printer.py" status --host "$HOST" --serial "$SERIAL" --cert "$PEM"
+```
+
+Enter the code only at the masked prompt. TLS requires the pinned certificate and serial name before MQTT authentication. `watch` instead of `status` streams until interrupted; no control commands. Remaining time is minutes, temperatures °C, slot labels one-based. Check the display against reports; missing fields are unknown. Preparation counters may belong to the last job. Stale or lost streams retry once with a fresh snapshot. Investigate repeated alerts; stopped doesn't establish cancellation, and finished still needs inspection.
