@@ -2,6 +2,7 @@
 import argparse
 import getpass
 import json
+import os
 import re
 import socket
 import ssl
@@ -141,6 +142,14 @@ def read(args, context, password):
         client.disconnect()
 
 
+def access_code():
+    code = os.environ.pop('BAMBU_CODE', None)
+    if code:
+        return code
+    warnings.simplefilter('error', getpass.GetPassWarning)
+    return getpass.getpass('Local access code: ')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
@@ -156,8 +165,7 @@ def main():
     if not re.fullmatch('[a-zA-Z0-9]+', args.serial):
         parser.error('invalid serial')
     context = pinned_context(args.serial, args.cert)
-    warnings.simplefilter('error', getpass.GetPassWarning)
-    password = getpass.getpass('Local access code: ')
+    password = access_code()
     for attempt in range(2):
         result = read(args, context, password)
         if result == 'ok':

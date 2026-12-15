@@ -31,3 +31,10 @@ class PrinterTest(unittest.TestCase):
         self.assertEqual(printer.State().update({'print': {'ams': ams}})['active_slot'], 3)
         self.assertEqual([next(iter(req.values()))['command'] for req in printer.requests()],
                          ['pushall', 'get_version'])
+
+    def test_provider_value_is_consumed_not_inherited(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, BAMBU_CODE='synthetic'):
+            self.assertEqual(printer.access_code(), 'synthetic')
+            self.assertNotIn('BAMBU_CODE', os.environ)

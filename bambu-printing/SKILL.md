@@ -11,10 +11,10 @@ Resolve `S` to the directory containing this file. Run `uv run --locked --projec
 
 ## Read-only status
 
-Use `printer.py discover` for candidate addresses only. The operator must independently confirm the address, serial and exact trusted leaf certificate (single PEM, stored privately). Never trust a discovery packet or an unauthenticated download as the pin. If no verified pin is available or verification fails, stop. Have the operator run locally in a private terminal, not a recorded session:
+Use `printer.py discover` for candidate addresses only. The operator must independently confirm the address, serial and exact trusted leaf certificate (single PEM, stored privately). Compare `openssl x509 -in "$PEM" -noout -fingerprint -sha256` with the fingerprint from a previously authenticated copy or trusted administrator over a separate channel. Never trust a discovery packet or an unauthenticated download as the pin. If no verified pin is available or verification fails, stop. Have the operator run locally in a private terminal, not a recorded session:
 
 ```sh
 uv run --locked --project "$S" python "$S/scripts/printer.py" status --host "$HOST" --serial "$SERIAL" --cert "$PEM"
 ```
 
-Enter the code only at the masked prompt. TLS requires the pinned certificate and serial name before MQTT authentication. `watch` instead of `status` streams until interrupted; no control commands. Remaining time is minutes, temperatures °C, slot labels one-based. Check the display against reports; missing fields are unknown. Preparation counters may belong to the last job. Stale or lost streams retry once with a fresh snapshot. Investigate repeated alerts; stopped doesn't establish cancellation, and finished still needs inspection.
+Use the masked prompt or have a trusted secret provider inject `BAMBU_CODE` into this process only. The script removes it from its environment on read. Never type it into a shell command or store it in the project. TLS requires the pinned certificate and serial name before MQTT authentication. `watch` instead of `status` streams until interrupted; no control commands. Remaining time is minutes, temperatures °C, slot labels one-based. Check the display against reports; missing fields are unknown. Preparation counters may belong to the last job. Stale or lost streams retry once with a fresh snapshot. Investigate repeated alerts; stopped doesn't establish cancellation, and finished still needs inspection.
