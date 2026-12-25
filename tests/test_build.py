@@ -24,7 +24,9 @@ def template(folder, sliced=False):
         z.writestr('Metadata/project_settings.config', json.dumps(SETTINGS))
         z.writestr('3D/3dmodel.model', HEADER)
         z.writestr('3D/Objects/object_1.model', '<old mesh/>')
-        z.writestr('Metadata/model_settings.config', '<config><object id="9"/></config>')
+        z.writestr('Metadata/model_settings.config', '<config><object id="9"/><plate>'
+                   '<metadata key="plater_id" value="1"/><metadata key="locked" value="true"/>'
+                   '<model_instance/></plate></config>')
         z.writestr('Metadata/slice_info.config', '<config/>')
         if sliced:
             z.writestr('Metadata/plate_1.gcode', '; sliced')
@@ -55,10 +57,10 @@ def gcode(objects):
 QUARTER = '0 1 0 -1 0 0 0 0 1'  # Studio's arrange turned this part 90 degrees about Z
 
 
-def sliced(folder, objects, settings=SETTINGS, names=('a.stl', 'b.stl'), turns=()):
+def sliced(folder, objects, settings=SETTINGS, names=('a.stl', 'b.stl'), turns=(), matrix=QUARTER):
     path = Path(folder) / 'sliced.3mf'
     model = '<model><build>' + ''.join(
-        f'<item objectid="{2 * i + 2}" transform="{QUARTER if i in turns else "1 0 0 0 1 0 0 0 1"} 50 50 1"/>'
+        f'<item objectid="{2 * i + 2}" transform="{matrix if i in turns else "1 0 0 0 1 0 0 0 1"} 50 50 1"/>'
         for i in range(len(names))) + '</build></model>'
     config = '<config>' + ''.join(
         f'<object id="{2 * i + 2}"><metadata key="name" value="{name}"/></object>' for i, name in enumerate(names))
@@ -98,6 +100,7 @@ class BuildTest(unittest.TestCase):
             self.assertEqual(model.count('<item '), 2)
             self.assertEqual([config.count(f'value="{p.name}"') for p in parts], [2, 2])
             self.assertEqual(config.count('<model_instance>'), 2)
+            self.assertIn('<metadata key="locked" value="true"/>', config)
             self.assertEqual([m.count('<triangle ') for m in meshes], [12, 12])
             self.assertEqual(rels.count('/3D/Objects/object_'), 2)
             self.assertNotIn('<old mesh/>', ''.join(meshes))
@@ -145,6 +148,12 @@ class CheckTest(unittest.TestCase):
                        'b.stl: footprint 30.0 x 8.0 mm, expected 30.0 x 5.0'),
             'turned but not marked': ([tower(100, 20, 20, 10, 20, 3), tower(101, 60, 20, 5, 30, 8)], {},
                                       'b.stl: footprint 5.0 x 30.0 mm, expected 30.0 x 5.0'),
+            'scaled in Studio': ([tower(100, 20, 20, 10, 20, 3), tower(101, 60, 20, 60, 10, 8)],
+                                 {'turns': (1,), 'matrix': '2 0 0 0 2 0 0 0 1'},
+                                 'b.stl: scaled, mirrored or tilted on the plate'),
+            'mirrored': ([tower(100, 20, 20, 10, 20, 3), tower(101, 60, 20, 30, 5, 8)],
+                         {'turns': (1,), 'matrix': '-1 0 0 0 1 0 0 0 1'},
+                         'b.stl: scaled, mirrored or tilted on the plate'),
             'off plate': ([tower(100, 195, 20, 10, 20, 3), tower(101, 60, 20, 30, 5, 8)], {},
                           'a.stl: outside the printable area'),
             'settings': ([tower(100, 20, 20, 10, 20, 3), tower(101, 60, 20, 30, 5, 8)],

@@ -135,6 +135,9 @@ def build(template, output, parts):
         unsliced(source)
         settings = json.loads(source.read(SETTINGS))
         header = source.read('3D/3dmodel.model').decode().split('<resources>')[0]
+        plate = re.findall(r'<plate>\s*((?:<metadata [^>]*/>\s*)*)', source.read('Metadata/model_settings.config').decode())
+        plate = ''.join(f'    {line}\n' for line in re.findall(r'<metadata [^>]*/>', plate[0] if plate else ''))
+        plate = plate or '    <metadata key="plater_id" value="1"/>\n'
         kept = [item for item in source.infolist() if not item.filename.startswith('3D/') and item.filename not in (
             'Metadata/model_settings.config', 'Metadata/cut_information.xml')]
         corners = np.array([[float(n) for n in point.split('x')] for point in settings['printable_area']])
@@ -188,7 +191,7 @@ def build(template, output, parts):
             for member, text in objects.items():
                 target.writestr(member, text)
             target.writestr('Metadata/model_settings.config', '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'
-                            + ''.join(config) + '  <plate>\n    <metadata key="plater_id" value="1"/>\n'
+                            + ''.join(config) + '  <plate>\n' + plate
                             + ''.join(instances) + '  </plate>\n</config>\n')
             target.writestr('Metadata/cut_information.xml', '<?xml version="1.0" encoding="utf-8"?>\n<objects>\n'
                             + ''.join(cuts) + '</objects>\n')
@@ -264,7 +267,12 @@ def check(template, sliced, parts):
         low, high, top = shapes[label]
         size = high - low + LINE_MM
         mesh = trimesh.load_mesh(path, force='mesh')
-        placed = mesh.vertices @ turns.get(ids[name], np.eye(3))  # 3MF: row vector times matrix
+        turn = turns.get(ids[name], np.eye(3))
+        flat = np.allclose(turn[2], [0, 0, 1], atol=1e-4) and np.allclose(turn[:2, 2], 0, atol=1e-4)
+        if not (flat and np.allclose(turn[:2, :2] @ turn[:2, :2].T, np.eye(2), atol=1e-4)
+                and np.linalg.det(turn[:2, :2]) > 0):
+            problems.append(f'{name}: scaled, mirrored or tilted on the plate')
+        placed = mesh.vertices @ turn  # 3MF: row vector times matrix
         want = placed.max(0) - placed.min(0)
         report[name] = {'footprint_mm': [round(float(v), 1) for v in size], 'top_mm': round(top, 2)}
         if (low < corners.min(0)).any() or (high > corners.max(0)).any():
