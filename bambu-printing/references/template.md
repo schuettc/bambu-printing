@@ -2,6 +2,17 @@
 
 Set up the printer, nozzle, plate, filament and process once in Bambu Studio, then save the project with any model on it as a private template. Studio's command line does not apply presets the way the app does, so new plates copy the template's settings whole instead of loading presets.
 
+## Make a template
+
+In Bambu Studio:
+
+1. Choose the printer and nozzle, the plate type, the filament in each slot and the process at the top of the left panel. Change any setting the prints need.
+2. Add any model to the plate (File > Import), so the project saves.
+3. Save with File > Save Project As, under a name that says printer, filament, layer and plate. Don't slice first.
+4. Close the project. To change a setting later, open it, change it and save over it.
+
+## Prepare a plate
+
 ```sh
 uv run --locked --project "$S" python "$S/scripts/project.py" prepare template.3mf new-folder part-a.stl part-b.stl
 ```
