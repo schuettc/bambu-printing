@@ -27,4 +27,4 @@ Use `model.py prepare part.stl --units mm --rotate 0 0 0 --measure height --targ
 
 ## Studio verification
 
-Follow the [Studio workflow](references/studio.md) for `project.py edit`, `project.py verify` and `preview.py`. Use a trusted editable project. Distinguish mesh-local paint selections from plate-space contacts. Slice both reopened projects locally, compare actual paths and walk through the intended features in Preview with the operator. Stop for settings drift or missing supports.
+To print STLs with settings already saved in a Studio project, use [a template project](references/template.md) and `project.py prepare`. Follow the [Studio workflow](references/studio.md) for `project.py edit`, `project.py verify` and `preview.py`. Use a trusted editable project. Distinguish mesh-local paint selections from plate-space contacts. Slice both reopened projects locally, compare actual paths and walk through the intended features in Preview with the operator. Stop for settings drift or missing supports.
