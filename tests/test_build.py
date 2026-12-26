@@ -39,25 +39,29 @@ def box(folder, name, size):
     return path
 
 
-def gcode(objects):
+def gcode(objects, labelled=True):
     """Studio-style plate G-code: each object is (label, layers of (z, x0, y0, x1, y1)).
 
-    A travel lift above the layer comes before each object, as on a real plate."""
-    lines = ['G90', 'M83', '; FEATURE: Custom', 'G1 X1 Y1 E5']
+    A travel lift above the layer comes before each object, as on a real plate. Studio
+    leaves out the object labels when the plate holds one object; the start and end
+    code around the model still extrude."""
+    lines = ['G90', 'M83', '; FEATURE: Custom', 'G1 X1 Y1 E5', '; MACHINE_START_GCODE_END']
     for label, layers in objects:
         for z, x0, y0, x1, y1 in layers:
-            lines += ['; CHANGE_LAYER', f'; Z_HEIGHT: {z}', f'G1 Z{z + 0.4:.1f} F600', f'G1 Z{z}',
-                      f'; start printing object, unique label id: {label}',
-                      '; FEATURE: Outer wall', f'G1 X{x0} Y{y0} F600', f'G1 X{x1} Y{y0} E1',
-                      f'G1 X{x1} Y{y1} E1', f'G1 X{x0} Y{y1} E1', f'G1 X{x0} Y{y0} E1',
-                      f'; stop printing object, unique label id: {label}']
+            lines += ['; CHANGE_LAYER', f'; Z_HEIGHT: {z}', f'G1 Z{z + 0.4:.1f} F600', f'G1 Z{z}']
+            lines += [f'; start printing object, unique label id: {label}'] * labelled
+            lines += ['; FEATURE: Outer wall', f'G1 X{x0} Y{y0} F600', f'G1 X{x1} Y{y0} E1',
+                      f'G1 X{x1} Y{y1} E1', f'G1 X{x0} Y{y1} E1', f'G1 X{x0} Y{y0} E1']
+            lines += [f'; stop printing object, unique label id: {label}'] * labelled
+    lines += ['; MACHINE_END_GCODE_START', 'G1 X300 Y300 E2']
     return '\n'.join(lines)
 
 
 QUARTER = '0 1 0 -1 0 0 0 0 1'  # Studio's arrange turned this part 90 degrees about Z
 
 
-def sliced(folder, objects, settings=SETTINGS, names=('a.stl', 'b.stl'), turns=(), matrix=QUARTER):
+def sliced(folder, objects, settings=SETTINGS, names=('a.stl', 'b.stl'), turns=(), matrix=QUARTER,
+           labelled=True):
     path = Path(folder) / 'sliced.3mf'
     model = '<model><build>' + ''.join(
         f'<item objectid="{2 * i + 2}" transform="{matrix if i in turns else "1 0 0 0 1 0 0 0 1"} 50 50 1"/>'
@@ -70,7 +74,7 @@ def sliced(folder, objects, settings=SETTINGS, names=('a.stl', 'b.stl'), turns=(
     with ZipFile(path, 'w') as z:
         z.writestr('Metadata/project_settings.config', json.dumps(settings))
         z.writestr('Metadata/model_settings.config', config + '</plate></config>')
-        z.writestr('Metadata/plate_1.gcode', gcode(objects))
+        z.writestr('Metadata/plate_1.gcode', gcode(objects, labelled))
         z.writestr('3D/3dmodel.model', model)
     return path
 
@@ -131,6 +135,12 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(report['problems'], [])
         self.assertEqual(sorted(report['objects']), ['a.stl', 'b.stl'])
         self.assertEqual(report['objects']['b.stl']['top_mm'], 8)
+
+    def test_one_part_without_object_labels_passes(self):
+        report = project.check(self.template, sliced(self.folder.name, [tower(100, 60, 20, 30, 5, 8)],
+                                                     names=('b.stl',), labelled=False), self.parts[1:])
+        self.assertEqual(report['problems'], [])
+        self.assertEqual(report['objects']['b.stl'], {'footprint_mm': [30, 5], 'top_mm': 8})
 
     def test_part_turned_by_arrange_passes(self):
         report = self.check([tower(100, 20, 20, 10, 20, 3), tower(101, 60, 20, 5, 30, 8)], turns=(1,))

@@ -32,6 +32,7 @@ STUDIO = '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio'
 VOLATILE = {CHANGED, 'filament_map_2', 'inherits_group', 'wipe_tower_x', 'wipe_tower_y'}
 CORE = 'http://schemas.microsoft.com/3dmanufacturing'
 LINE_MM = 0.4  # one wall line: G-code bounds follow line centres, half a line inside the part
+UNLABELLED = 'unlabelled'
 
 
 def drift(expected, actual):
@@ -201,16 +202,28 @@ def footprints(lines):
     """Per Studio object label: XY bounds of every extrusion and the highest Z it extrudes at.
 
     Height comes from the nozzle's G1 Z moves while the object prints, so lifts and
-    timelapse moves between objects don't count."""
+    timelapse moves between objects don't count. Studio labels no objects on a plate
+    with one object: then every model feature between the machine's start and end
+    code goes under UNLABELLED."""
     found = {}
     label = z = None
     position, relative_e = (0.0, 0.0), False
+    labelled = any(line.startswith('; start printing object') for line in lines)
+    model = False
     for line in lines:
         line = line.strip()
         if line.startswith(';'):
             if line.startswith('; start printing object'):
                 label = line.rsplit(':', 1)[1].strip()
             elif line.startswith('; stop printing object'):
+                label = None
+            elif line.startswith('; MACHINE_START_GCODE_END'):
+                model = True
+            elif line.startswith('; MACHINE_END_GCODE_START'):
+                model = False
+            elif line.startswith('; FEATURE:') and not labelled:
+                label = UNLABELLED if model and line.split(':', 1)[1].strip() != 'Custom' else None
+            if not labelled and not model:
                 label = None
             continue
         code = line.partition(';')[0].strip()
@@ -261,6 +274,8 @@ def check(template, sliced, parts):
             problems.append(f'{name}: not on the plate' if not count else f'{name}: on the plate {count} times')
             continue
         (label,) = labels[name]
+        if label not in shapes and len(names) == 1:
+            label = UNLABELLED
         if label not in shapes:
             problems.append(f'{name}: no extrusion in the G-code')
             continue
